@@ -48,7 +48,19 @@ jobs:
         with:
           xcode-version: "26.4"
 
-      - run: brew install ldid xcbeautify
+      # Prebuilt: Homebrew has no Intel bottle for ldid. xcbeautify is preinstalled on the runner.
+      - name: Install ldid
+        run: |
+          case "$(uname -m)" in
+            x86_64) SUM=d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6 ;;
+            arm64) SUM=99b8c3052c188184e259b9c512f8ceb7c40ca89e44c99bb96b38c4bd635ff4df ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/ldid" "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_$(uname -m)"
+          echo "$SUM  $RUNNER_TEMP/bin/ldid" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/bin/ldid"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          xcbeautify --version
 
       - name: Build
         working-directory: sidestore
