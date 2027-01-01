@@ -1,0 +1,74 @@
+name: Personal SideStore build
+
+# Builds official SideStore code at any tag/branch, plus the sign-in fix while upstream lacks it.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Official SideStore tag or branch to build
+        default: 0.7.0-alpha
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: personal
+
+      - uses: actions/checkout@v4
+        with:
+          repository: SideStore/SideStore
+          ref: ${{ inputs.ref }}
+          submodules: recursive
+          fetch-depth: 0
+          path: sidestore
+
+      - name: Apply sign-in fix (-20970) unless upstream already has it
+        working-directory: sidestore/Dependencies/SideSign
+        run: |
+          if grep -rq "X-Apple-I-Client-Bundle-Id" Sources; then
+            echo "Upstream already includes the fix" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            git apply --verbose "$GITHUB_WORKSPACE/personal/patches/sidesign-signin-20970.patch"
+            echo "Applied SideSign PR 15 sign-in fix" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: maxim-lobanov/setup-xcode@v1.6.0
+        with:
+          xcode-version: "26.4"
+
+      - run: brew install ldid xcbeautify
+
+      - name: Build
+        working-directory: sidestore
+        run: python3 scripts/ci/workflow.py build
+
+      - name: Verify the IPA contains the fix
+        working-directory: sidestore
+        run: |
+          test -s SideStore.ipa
+          rm -rf check && unzip -q SideStore.ipa -d check
+          grep -rqa "X-Apple-I-Client-Bundle-Id" check/Payload/SideStore.app
+          {
+            echo "SideStore commit: $(git rev-parse HEAD)"
+            echo "SideSign commit: $(git -C Dependencies/SideSign rev-parse HEAD)"
+            echo "SHA-256: $(shasum -a 256 SideStore.ipa)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-ipa
+          path: sidestore/SideStore.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs
+          path: sidestore/build/logs
