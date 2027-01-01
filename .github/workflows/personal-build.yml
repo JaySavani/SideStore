@@ -48,6 +48,19 @@ jobs:
         with:
           xcode-version: "26.4"
 
+      # Uncapped console logs can fill the phone (SideStore PR 1864). Skipped once upstream changes that file.
+      - name: Apply console log size limit
+        working-directory: sidestore
+        run: |
+          P="$GITHUB_WORKSPACE/personal/patches/sidestore-console-log-limit.patch"
+          if git apply --check "$P"; then
+            git apply "$P"
+            xcrun swiftc SideStore/Utils/common/{OutputStream,FileOutputStream}.swift scripts/tests/ConsoleLogLimit.swift -o "$RUNNER_TEMP/logcheck"
+            "$RUNNER_TEMP/logcheck" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Console log limit not applied, upstream changed" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       # Prebuilt: Homebrew has no Intel bottle for ldid. xcbeautify is preinstalled on the runner.
       - name: Install ldid
         run: |
