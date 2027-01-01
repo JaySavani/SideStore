@@ -41,7 +41,7 @@ jobs:
             echo "Upstream already includes the fix" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             git apply --verbose "$GITHUB_WORKSPACE/personal/patches/sidesign-signin-20970.patch"
-            echo "Applied SideSign PR 15 sign-in fix" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Applied personal sign-in fix" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: maxim-lobanov/setup-xcode@v1.6.0
@@ -72,6 +72,7 @@ jobs:
           test -s SideStore.ipa
           rm -rf check && unzip -q SideStore.ipa -d check
           grep -rqa "X-Apple-I-Client-Bundle-Id" check/Payload/SideStore.app
+          grep -rqa "27.2.1;26B131" check/Payload/SideStore.app || echo "Note: built with upstream sign-in defaults"
           {
             echo "SideStore commit: $(git rev-parse HEAD)"
             echo "SideSign commit: $(git -C Dependencies/SideSign rev-parse HEAD)"
